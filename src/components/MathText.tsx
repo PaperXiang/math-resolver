@@ -17,28 +17,56 @@ function renderKatex(latex: string, displayMode: boolean): string {
   });
 }
 
-/** 把混排文本拆成 文本 / 公式 片段 */
-function splitMixed(text: string): Array<{ math: boolean; display: boolean; value: string }> {
-  const pattern = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$|\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
-  const parts: Array<{ math: boolean; display: boolean; value: string }> = [];
+/** 判断片段是否像 LaTeX：含 TeX 命令或上下标结构 */
+function looksLikeLatex(text: string): boolean {
+  return /\\[a-zA-Z]+|[_^]\{?[A-Za-z0-9]/.test(text);
+}
+
+type Part = { math: boolean; display: boolean; value: string };
+
+/**
+ * 把混排文本拆成 文本 / 公式 片段。
+ * 显式定界符：$$...$$、$...$、\(...\)、\[...\]。
+ * 兼容后端丢失反斜杠的裸 [ ... ] 与 ( ... )：仅当内容像 LaTeX 时按公式处理。
+ */
+function splitMixed(text: string): Part[] {
+  const pattern =
+    /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$|\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]|\[([\s\S]+?)\]|\(([^()\n]+?)\)/g;
+  const parts: Part[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
   while ((match = pattern.exec(text)) !== null) {
+    const explicitMath =
+      match[1] ?? match[2] ?? match[3] ?? match[4];
+    const bareCandidate = match[5] ?? match[6];
+
+    // 裸括号内容不像 LaTeX 时按普通文本处理
+    if (explicitMath === undefined && bareCandidate !== undefined && !looksLikeLatex(bareCandidate)) {
+      continue;
+    }
+
     if (match.index > lastIndex) {
       parts.push({ math: false, display: false, value: text.slice(lastIndex, match.index) });
     }
-    const display = match[1] !== undefined || match[4] !== undefined;
+
+    const display =
+      match[1] !== undefined || match[4] !== undefined || match[5] !== undefined;
     parts.push({
       math: true,
       display,
-      value: match[1] ?? match[2] ?? match[3] ?? match[4] ?? "",
+      value: (explicitMath ?? bareCandidate ?? "").trim(),
     });
     lastIndex = match.index + match[0].length;
   }
 
   if (lastIndex < text.length) {
     parts.push({ math: false, display: false, value: text.slice(lastIndex) });
+  }
+
+  // 整段没有任何定界符但本身就是 LaTeX（如 "FG \parallel A_1B_1"）
+  if (parts.length === 1 && !parts[0].math && looksLikeLatex(parts[0].value)) {
+    return [{ math: true, display: false, value: parts[0].value.trim() }];
   }
 
   return parts;

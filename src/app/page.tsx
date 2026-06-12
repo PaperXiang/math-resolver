@@ -297,23 +297,27 @@ export default function Home() {
   );
 
   return (
-    <main className="min-h-screen bg-[#f6f5f4] text-[#1a1a1a]">
-      {/* ===== Header ===== */}
+    <main className="flex min-h-screen flex-col bg-[#f4f4f7] text-[#1a1a1a]">
+      {/* ===== Header：工作台顶栏 ===== */}
       <header className="sticky top-0 z-20 border-b border-[#1a2a52] bg-[#0a1530] text-white">
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-4 px-5 sm:px-8">
+        <div className="mx-auto flex h-14 w-full max-w-[1600px] items-center gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#5645d4] text-sm font-bold">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#5645d4] to-[#7b3ff2] text-sm font-bold shadow-[0_2px_8px_rgba(86,69,212,0.5)]">
               G
             </span>
-            <span className="text-base font-semibold tracking-tight">GeoMind</span>
-            <span className="hidden rounded-md bg-[#1a2a52] px-2 py-0.5 text-[11px] font-semibold text-[#a4a097] sm:inline">
-              空间几何智能助手
-            </span>
+            <div className="leading-tight">
+              <span className="block text-[15px] font-semibold tracking-tight">
+                GeoMind
+              </span>
+              <span className="hidden text-[10px] font-medium text-[#7d87a8] sm:block">
+                空间几何智能解题工作台
+              </span>
+            </div>
           </div>
           <div className="ml-auto flex min-w-0 items-center gap-3">
             {problemTitle ? (
               <span
-                className="hidden max-w-[420px] truncate text-sm text-[#a4a097] md:inline"
+                className="hidden max-w-[460px] truncate text-[13px] text-[#a4abc4] md:inline"
                 title={result?.constraints_summary?.problem_latex}
               >
                 {problemTitle}
@@ -326,10 +330,10 @@ export default function Home() {
         </div>
       </header>
 
-      {/* ===== Body：移动端纵向，桌面端左右分栏 ===== */}
-      <div className="mx-auto grid max-w-[1440px] gap-6 px-5 py-6 sm:px-8 lg:grid-cols-[380px_minmax(0,1fr)]">
-        {/* ---- SidePanel ---- */}
-        <aside className="space-y-6 lg:sticky lg:top-[80px] lg:max-h-[calc(100vh-96px)] lg:overflow-y-auto lg:pr-1">
+      {/* ===== Workbench：移动端单列，lg 两栏，xl 三栏 ===== */}
+      <div className="mx-auto grid w-full max-w-[1600px] flex-1 gap-5 px-4 py-5 sm:px-6 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_400px]">
+        {/* ---- ① 输入区（左上）---- */}
+        <div className="min-w-0 max-lg:order-1 lg:col-start-1 lg:row-start-1">
           <UploadPanel
             file={file}
             previewUrl={previewUrl}
@@ -337,18 +341,30 @@ export default function Home() {
             onFileChange={handleFileChange}
             onSubmit={handleSubmit}
           />
-          <ConstraintPanel
-            summary={result?.constraints_summary}
-            selectedId={selectedItemId}
-            onSelectItem={(id) =>
-              setSelectedItemId((current) => (current === id ? null : id))
-            }
-          />
-          <ValidationPanel validation={result?.validation} />
-        </aside>
+        </div>
 
-        {/* ---- MainPanel ---- */}
-        <section className="min-w-0 space-y-6">
+        {/* ---- ② 画布区（中央主视觉）---- */}
+        <section className="min-w-0 space-y-4 max-lg:order-2 lg:col-start-2 lg:row-start-1 xl:row-span-2">
+          {/* 状态条：轻量，不抢主视觉 */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#e5e3df] bg-white px-4 py-2.5">
+            <span className={getStatusBadgeClass(result?.status)}>
+              {result?.status || (loading ? "processing" : "idle")}
+            </span>
+            <span className="hidden rounded-md bg-[#f0eeec] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#787671] sm:inline">
+              {result?.mvp || MVP_MODE}
+            </span>
+            <p className="min-w-0 flex-1 truncate text-[13px] leading-6 text-[#5d5b54]" title={result?.message}>
+              {result?.message ||
+                (loading
+                  ? "正在上传图片并调用 Bailian Workflow..."
+                  : "上传题目图片并点击开始解析")}
+            </p>
+            {loading ? (
+              <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-[#d6b6f6] border-t-[#5645d4]" />
+            ) : null}
+          </div>
+
+          {/* 错误 / 校验提示 */}
           {error ? (
             <div className="flex items-start gap-3 rounded-xl border border-[#f3b3b3] bg-[#fff7f7] p-4 text-sm leading-6 text-[#e03131]">
               <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#e03131] text-[11px] font-bold text-white">
@@ -386,45 +402,16 @@ export default function Home() {
 
           {validationFailed && !statusNotOk ? (
             <div className="rounded-xl border border-[#f5d75e] bg-[#fef7d6] p-4 text-sm leading-6 text-[#793400]">
-              几何建模未通过校验，因此没有渲染错误图形。请检查左侧识别到的题目条件。
+              几何建模未通过校验，因此没有渲染错误图形。请检查题目条件。
             </div>
           ) : null}
 
-          {/* 状态摘要卡 */}
-          <div className="rounded-xl border border-[#e5e3df] bg-white p-5">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="space-y-1">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#787671]">
-                  Workflow 状态
-                </p>
-                <h2 className="text-xl font-semibold text-[#1a1a1a]">{statusLabel}</h2>
-              </div>
-              <div className="flex flex-wrap justify-end gap-2">
-                <span className={getStatusBadgeClass(result?.status)}>
-                  {result?.status || (loading ? "processing" : "idle")}
-                </span>
-                <span className="rounded-md bg-[#e6e0f5] px-3 py-1 text-xs font-semibold text-[#391c57]">
-                  {result?.mvp || MVP_MODE}
-                </span>
-              </div>
-            </div>
-            <p className="mt-3 text-sm leading-6 text-[#5d5b54]">
-              {result?.message ||
-                (loading
-                  ? "正在上传图片并调用 Bailian Workflow..."
-                  : "上传图片并点击开始解析后，这里会显示模型返回状态。")}
-            </p>
-            {loading ? (
-              <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#ede9e4]">
-                <div className="h-full w-1/3 animate-pulse rounded-full bg-[#5645d4]" />
-              </div>
-            ) : null}
-          </div>
-
-          {/* 3D 可视化 */}
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-[#1a1a1a]">3D 可视化</h2>
+          {/* 3D 画布 */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+              <h2 className="text-sm font-semibold uppercase tracking-[0.06em] text-[#787671]">
+                3D 几何画布
+              </h2>
               {highlightBinding ? (
                 <span className="rounded-md bg-[#e6e0f5] px-2 py-1 text-xs font-semibold text-[#391c57]">
                   高亮：{highlightBinding.id}
@@ -443,19 +430,36 @@ export default function Home() {
               highlightAnnotation={highlightAnnotation}
               onClearHighlight={() => setSelectedItemId(null)}
             />
-          </section>
-
-          {/* 解题步骤 */}
-          <section className="space-y-3">
-            <h2 className="text-lg font-semibold text-[#1a1a1a]">解题步骤</h2>
-            <SolutionPanel solution={result?.solution} />
-          </section>
-
-          <ResultDebugPanel result={result} />
+          </div>
         </section>
+
+        {/* ---- ③ 题目信息区（左下）---- */}
+        <div className="min-w-0 space-y-5 max-lg:order-3 lg:col-start-1 lg:row-start-2 xl:sticky xl:top-[72px] xl:max-h-[calc(100vh-92px)] xl:self-start xl:overflow-y-auto xl:pr-0.5">
+          <ConstraintPanel
+            summary={result?.constraints_summary}
+            selectedId={selectedItemId}
+            onSelectItem={(id) =>
+              setSelectedItemId((current) => (current === id ? null : id))
+            }
+          />
+          <ValidationPanel validation={result?.validation} />
+        </div>
+
+        {/* ---- ④ 解析区（右栏 / lg 时画布下方）---- */}
+        <section className="min-w-0 space-y-2 max-lg:order-4 lg:col-start-2 lg:row-start-2 xl:sticky xl:top-[72px] xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:max-h-[calc(100vh-92px)] xl:self-start xl:overflow-y-auto xl:pr-0.5">
+          <h2 className="px-0.5 text-sm font-semibold uppercase tracking-[0.06em] text-[#787671]">
+            解题解析
+          </h2>
+          <SolutionPanel solution={result?.solution} />
+        </section>
+
+        {/* ---- ⑤ Debug（底部全宽，默认折叠弱化）---- */}
+        <div className="max-lg:order-5 lg:col-span-2 xl:col-span-3">
+          <ResultDebugPanel result={result} />
+        </div>
       </div>
 
-      <footer className="border-t border-[#e5e3df] py-6 text-center text-xs text-[#a4a097]">
+      <footer className="border-t border-[#e5e3df] py-5 text-center text-xs text-[#a4a097]">
         GeoMind MVP · Custom 3D Viewer · Bailian Workflow
       </footer>
     </main>

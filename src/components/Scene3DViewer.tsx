@@ -691,7 +691,7 @@ export default function Scene3DViewer({
         </div>
       </div>
       <div
-        className="relative h-[480px] w-full"
+        className="relative h-[440px] w-full sm:h-[480px] xl:h-[600px]"
         onPointerDown={(event) => {
           // 记录按下位置，区分拖拽旋转与单击空白
           (event.currentTarget as HTMLDivElement).dataset.downAt = `${event.clientX},${event.clientY}`;
