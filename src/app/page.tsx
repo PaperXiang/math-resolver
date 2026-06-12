@@ -1,65 +1,463 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import ConstraintPanel from "@/components/ConstraintPanel";
+import ResultDebugPanel from "@/components/ResultDebugPanel";
+import Scene3DViewer from "@/components/Scene3DViewer";
+import SolutionPanel from "@/components/SolutionPanel";
+import UploadPanel from "@/components/UploadPanel";
+import ValidationPanel from "@/components/ValidationPanel";
+import type { ConditionBinding, SummaryItem, WorkflowResult } from "@/types/workflow";
+
+type UploadResponse = {
+  image_url?: string;
+  error?: string;
+};
+
+type SolveResponse = {
+  result?: WorkflowResult;
+  raw_text?: string;
+  error?: string;
+};
+
+const MVP_MODE = "solid_geometry_custom_viewer_v1";
+const LOG_PREFIX = "[GeoMind]";
+
+async function readJsonResponse<T extends Record<string, unknown>>(
+  response: Response,
+): Promise<T> {
+  const payload = (await response.json()) as unknown;
+
+  if (typeof payload === "object" && payload !== null && !Array.isArray(payload)) {
+    return payload as T;
+  }
+
+  throw new Error("接口返回了无法识别的数据");
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  ok: "解析成功",
+  error: "解析出错",
+  need_confirm: "需要确认",
+  unsupported_or_uncertain: "无法确定",
+  processing: "解析中",
+};
+
+function getStatusBadgeClass(status?: string) {
+  if (status === "ok") {
+    return "rounded-md bg-[#d9f3e1] px-3 py-1 text-xs font-semibold text-[#1aae39]";
+  }
+
+  if (status === "error") {
+    return "rounded-md bg-[#fde0ec] px-3 py-1 text-xs font-semibold text-[#a02e6d]";
+  }
+
+  if (status === "need_confirm" || status === "unsupported_or_uncertain") {
+    return "rounded-md bg-[#fef7d6] px-3 py-1 text-xs font-semibold text-[#793400]";
+  }
+
+  return "rounded-md bg-[#e6e0f5] px-3 py-1 text-xs font-semibold text-[#391c57]";
+}
+
+/** 按 id 在 conditionBindings / highlightGroups 中查找高亮绑定 */
+function findBinding(
+  result: WorkflowResult | null,
+  id: string | null,
+): ConditionBinding | null {
+  if (!result?.scene || !id) {
+    return null;
+  }
+
+  return (
+    (result.scene.conditionBindings ?? []).find((item) => item.id === id) ??
+    (result.scene.highlightGroups ?? []).find((item) => item.id === id) ??
+    null
+  );
+}
+
+/** 按 id 在条件 / 目标列表中查找摘要项 */
+function findSummaryItem(
+  result: WorkflowResult | null,
+  id: string | null,
+): SummaryItem | null {
+  if (!result?.constraints_summary || !id) {
+    return null;
+  }
+
+  const summary = result.constraints_summary;
+  const match = (items: SummaryItem[] | undefined, prefix: string) =>
+    (items ?? []).find(
+      (item, index) => (item.id ?? `${prefix}_${index}`) === id,
+    ) ?? null;
+
+  return (
+    match(summary.condition_items, "condition") ??
+    match(summary.target_items, "target")
+  );
+}
+
+type HighlightAnnotation = {
+  kind: "angle" | "length" | "perpendicular";
+  valueText?: string;
+};
+
+/** 根据条件类型推导 3D 标注：角度弧线 / 长度标签 / 垂直符号 */
+function deriveAnnotation(item: SummaryItem | null): HighlightAnnotation | null {
+  if (!item?.type) {
+    return null;
+  }
+
+  const type = item.type;
+  const readValue = (): string | undefined => {
+    const value = item.value_degree ?? item.degree ?? item.value;
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return `${value}`;
+    }
+    if (typeof value === "string" && value.trim()) {
+      return value.trim();
+    }
+    return undefined;
+  };
+
+  if (type.includes("angle")) {
+    const value = readValue();
+    return {
+      kind: "angle",
+      valueText: value ? (value.includes("°") ? value : `${value}°`) : undefined,
+    };
+  }
+
+  if (type === "length" || type === "distance") {
+    return { kind: "length", valueText: readValue() };
+  }
+
+  if (type.includes("perpendicular")) {
+    return { kind: "perpendicular" };
+  }
+
+  return null;
+}
 
 export default function Home() {
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<WorkflowResult | null>(null);
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
+    };
+  }, []);
+
+  const handleFileChange = (selectedFile: File | null) => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+
+    setFile(selectedFile);
+
+    if (!selectedFile) {
+      setPreviewUrl(null);
+      console.info(`${LOG_PREFIX} 已清空题目图片`);
+      return;
+    }
+
+    const nextPreviewUrl = URL.createObjectURL(selectedFile);
+    previewUrlRef.current = nextPreviewUrl;
+    setPreviewUrl(nextPreviewUrl);
+    console.info(`${LOG_PREFIX} 已选择题目图片`, {
+      name: selectedFile.name,
+      size: selectedFile.size,
+      type: selectedFile.type,
+    });
+  };
+
+  const handleSubmit = async (
+    selectedFile: File,
+    questionText: string,
+    userHint: string,
+  ) => {
+    const traceId =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}`;
+    const startedAt = performance.now();
+
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setSelectedItemId(null);
+    console.info(`${LOG_PREFIX} 开始解析流程`, {
+      traceId,
+      fileName: selectedFile.name,
+      fileSize: selectedFile.size,
+      fileType: selectedFile.type,
+      mvp_mode: MVP_MODE,
+    });
+
+    try {
+      const uploadFormData = new FormData();
+      uploadFormData.append("file", selectedFile);
+
+      console.info(`${LOG_PREFIX} 开始上传图片到图床`, { traceId });
+      const uploadResponse = await fetch("/api/upload", {
+        method: "POST",
+        body: uploadFormData,
+      });
+      const uploadPayload = await readJsonResponse<UploadResponse>(uploadResponse);
+      console.info(`${LOG_PREFIX} 图床上传接口返回`, {
+        traceId,
+        status: uploadResponse.status,
+        ok: uploadResponse.ok,
+        image_url: uploadPayload.image_url,
+        error: uploadPayload.error,
+      });
+
+      if (!uploadResponse.ok || !uploadPayload.image_url) {
+        throw new Error(uploadPayload.error || "图片上传失败");
+      }
+
+      console.info(`${LOG_PREFIX} 图片上传完成，开始调用 Bailian Workflow`, {
+        traceId,
+        image_url: uploadPayload.image_url,
+      });
+      const solveResponse = await fetch("/api/solve", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          image_url: uploadPayload.image_url,
+          question_text: questionText || "无补充题干",
+          user_hint: userHint || "无额外提示",
+          mvp_mode: MVP_MODE,
+        }),
+      });
+      const solvePayload = await readJsonResponse<SolveResponse>(solveResponse);
+      console.info(`${LOG_PREFIX} Bailian Workflow 接口返回`, {
+        traceId,
+        status: solveResponse.status,
+        ok: solveResponse.ok,
+        resultStatus: solvePayload.result?.status,
+        message: solvePayload.result?.message,
+        valid: solvePayload.result?.validation?.valid,
+        scenePoints: solvePayload.result?.scene?.points?.length ?? 0,
+        sceneSegments: solvePayload.result?.scene?.segments?.length ?? 0,
+        steps: solvePayload.result?.solution?.steps?.length ?? 0,
+        rawTextLength: solvePayload.raw_text?.length ?? 0,
+      });
+
+      if (!solveResponse.ok || !solvePayload.result) {
+        throw new Error(solvePayload.error || "Bailian Workflow 解析失败");
+      }
+
+      setResult(solvePayload.result);
+      console.info(`${LOG_PREFIX} 解析流程完成`, {
+        traceId,
+        elapsedMs: Math.round(performance.now() - startedAt),
+      });
+    } catch (submitError) {
+      const message =
+        submitError instanceof Error ? submitError.message : "解析流程失败";
+
+      setError(message);
+      console.error(`${LOG_PREFIX} 解析流程失败`, {
+        traceId,
+        elapsedMs: Math.round(performance.now() - startedAt),
+        message,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const statusNotOk = Boolean(result && result.status !== "ok");
+  const validationFailed = result?.validation?.valid === false;
+  const statusKey = result?.status || (loading ? "processing" : "");
+  const statusLabel = STATUS_LABELS[statusKey] || statusKey || "等待解析";
+  const problemTitle =
+    result?.constraints_summary?.problem_latex?.split("\n")[0]?.slice(0, 60) || null;
+  const uncertainty = result?.constraints_summary?.uncertainty ?? [];
+  const constraintErrors = result?.validation?.constraint_errors ?? [];
+
+  const highlightBinding = useMemo(
+    () => findBinding(result, selectedItemId),
+    [result, selectedItemId],
+  );
+  const highlightAnnotation = useMemo(
+    () => deriveAnnotation(findSummaryItem(result, selectedItemId)),
+    [result, selectedItemId],
+  );
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="min-h-screen bg-[#f6f5f4] text-[#1a1a1a]">
+      {/* ===== Header ===== */}
+      <header className="sticky top-0 z-20 border-b border-[#1a2a52] bg-[#0a1530] text-white">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-4 px-5 sm:px-8">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#5645d4] text-sm font-bold">
+              G
+            </span>
+            <span className="text-base font-semibold tracking-tight">GeoMind</span>
+            <span className="hidden rounded-md bg-[#1a2a52] px-2 py-0.5 text-[11px] font-semibold text-[#a4a097] sm:inline">
+              空间几何智能助手
+            </span>
+          </div>
+          <div className="ml-auto flex min-w-0 items-center gap-3">
+            {problemTitle ? (
+              <span
+                className="hidden max-w-[420px] truncate text-sm text-[#a4a097] md:inline"
+                title={result?.constraints_summary?.problem_latex}
+              >
+                {problemTitle}
+              </span>
+            ) : null}
+            <span className={getStatusBadgeClass(result?.status)}>
+              {statusLabel}
+            </span>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+      </header>
+
+      {/* ===== Body：移动端纵向，桌面端左右分栏 ===== */}
+      <div className="mx-auto grid max-w-[1440px] gap-6 px-5 py-6 sm:px-8 lg:grid-cols-[380px_minmax(0,1fr)]">
+        {/* ---- SidePanel ---- */}
+        <aside className="space-y-6 lg:sticky lg:top-[80px] lg:max-h-[calc(100vh-96px)] lg:overflow-y-auto lg:pr-1">
+          <UploadPanel
+            file={file}
+            previewUrl={previewUrl}
+            loading={loading}
+            onFileChange={handleFileChange}
+            onSubmit={handleSubmit}
+          />
+          <ConstraintPanel
+            summary={result?.constraints_summary}
+            selectedId={selectedItemId}
+            onSelectItem={(id) =>
+              setSelectedItemId((current) => (current === id ? null : id))
+            }
+          />
+          <ValidationPanel validation={result?.validation} />
+        </aside>
+
+        {/* ---- MainPanel ---- */}
+        <section className="min-w-0 space-y-6">
+          {error ? (
+            <div className="flex items-start gap-3 rounded-xl border border-[#f3b3b3] bg-[#fff7f7] p-4 text-sm leading-6 text-[#e03131]">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#e03131] text-[11px] font-bold text-white">
+                !
+              </span>
+              {error}
+            </div>
+          ) : null}
+
+          {statusNotOk ? (
+            <div className="space-y-3 rounded-xl border border-[#f3b3b3] bg-[#fff7f7] p-4 text-sm leading-6">
+              <p className="font-semibold text-[#e03131]">
+                {result?.message || "Workflow 返回非 ok 状态，已阻止图形渲染。"}
+              </p>
+              {constraintErrors.length ? (
+                <ul className="space-y-1.5 text-[#e03131]">
+                  {constraintErrors.map((item, index) => (
+                    <li key={`${item}-${index}`} className="rounded-md bg-white px-3 py-2">
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {uncertainty.length ? (
+                <ul className="space-y-1.5 text-[#793400]">
+                  {uncertainty.map((item, index) => (
+                    <li key={`${item}-${index}`} className="rounded-md bg-[#fef7d6] px-3 py-2">
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+
+          {validationFailed && !statusNotOk ? (
+            <div className="rounded-xl border border-[#f5d75e] bg-[#fef7d6] p-4 text-sm leading-6 text-[#793400]">
+              几何建模未通过校验，因此没有渲染错误图形。请检查左侧识别到的题目条件。
+            </div>
+          ) : null}
+
+          {/* 状态摘要卡 */}
+          <div className="rounded-xl border border-[#e5e3df] bg-white p-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#787671]">
+                  Workflow 状态
+                </p>
+                <h2 className="text-xl font-semibold text-[#1a1a1a]">{statusLabel}</h2>
+              </div>
+              <div className="flex flex-wrap justify-end gap-2">
+                <span className={getStatusBadgeClass(result?.status)}>
+                  {result?.status || (loading ? "processing" : "idle")}
+                </span>
+                <span className="rounded-md bg-[#e6e0f5] px-3 py-1 text-xs font-semibold text-[#391c57]">
+                  {result?.mvp || MVP_MODE}
+                </span>
+              </div>
+            </div>
+            <p className="mt-3 text-sm leading-6 text-[#5d5b54]">
+              {result?.message ||
+                (loading
+                  ? "正在上传图片并调用 Bailian Workflow..."
+                  : "上传图片并点击开始解析后，这里会显示模型返回状态。")}
+            </p>
+            {loading ? (
+              <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#ede9e4]">
+                <div className="h-full w-1/3 animate-pulse rounded-full bg-[#5645d4]" />
+              </div>
+            ) : null}
+          </div>
+
+          {/* 3D 可视化 */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-[#1a1a1a]">3D 可视化</h2>
+              {highlightBinding ? (
+                <span className="rounded-md bg-[#e6e0f5] px-2 py-1 text-xs font-semibold text-[#391c57]">
+                  高亮：{highlightBinding.id}
+                  {highlightBinding.points?.length
+                    ? ` · ${highlightBinding.points.join("、")}`
+                    : ""}
+                </span>
+              ) : null}
+            </div>
+            <Scene3DViewer
+              scene={result?.scene}
+              status={result?.status}
+              validation={result?.validation}
+              message={result?.message}
+              highlightBinding={highlightBinding}
+              highlightAnnotation={highlightAnnotation}
+              onClearHighlight={() => setSelectedItemId(null)}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+          </section>
+
+          {/* 解题步骤 */}
+          <section className="space-y-3">
+            <h2 className="text-lg font-semibold text-[#1a1a1a]">解题步骤</h2>
+            <SolutionPanel solution={result?.solution} />
+          </section>
+
+          <ResultDebugPanel result={result} />
+        </section>
+      </div>
+
+      <footer className="border-t border-[#e5e3df] py-6 text-center text-xs text-[#a4a097]">
+        GeoMind MVP · Custom 3D Viewer · Bailian Workflow
+      </footer>
+    </main>
   );
 }
