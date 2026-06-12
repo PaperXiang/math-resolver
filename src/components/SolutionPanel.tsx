@@ -57,21 +57,21 @@ function StepCard({
   onToggle: () => void;
 }) {
   return (
-    <article className="overflow-hidden rounded-lg border border-[#ede9e4] bg-[#fafaf9]">
+    <article className="overflow-hidden rounded-lg border border-[#e2e8f0] bg-[#f8fafc]">
       <button
         type="button"
         onClick={onToggle}
         className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-white"
         aria-expanded={expanded}
       >
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#5645d4] text-xs font-semibold text-white">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#4f46e5] text-xs font-semibold text-white">
           {index + 1}
         </span>
-        <h4 className="flex-1 text-sm font-semibold text-[#1a1a1a]">
+        <h4 className="flex-1 text-sm font-semibold text-[#0f172a]">
           <MathText>{title}</MathText>
         </h4>
         <span
-          className={`text-xs text-[#787671] transition-transform ${
+          className={`text-xs text-[#64748b] transition-transform ${
             expanded ? "rotate-180" : ""
           }`}
         >
@@ -79,7 +79,7 @@ function StepCard({
         </span>
       </button>
       {expanded && content ? (
-        <p className="whitespace-pre-wrap border-t border-[#ede9e4] px-4 py-3 text-sm leading-7 text-[#37352f]">
+        <p className="whitespace-pre-wrap border-t border-[#e2e8f0] px-4 py-3 text-sm leading-7 text-[#334155]">
           <MathText>{content}</MathText>
         </p>
       ) : null}
@@ -136,28 +136,28 @@ function MethodCard({
   const title = method.title || `方法 ${index + 1}`;
 
   return (
-    <article className="overflow-hidden rounded-xl border border-[#e5e3df] bg-white">
+    <article className="overflow-hidden rounded-xl border border-[#e2e8f0] bg-white">
       <button
         type="button"
         onClick={onToggle}
-        className="flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[#fafaf9]"
+        className="flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[#f8fafc]"
         aria-expanded={expanded}
       >
-        <span className="mt-0.5 rounded-md bg-[#e6e0f5] px-2 py-0.5 text-xs font-semibold text-[#391c57]">
+        <span className="mt-0.5 rounded-md bg-[#e0e7ff] px-2 py-0.5 text-xs font-semibold text-[#3730a3]">
           方法 {index + 1}
         </span>
         <span className="flex-1 space-y-0.5">
-          <span className="block text-sm font-semibold text-[#1a1a1a]">
+          <span className="block text-sm font-semibold text-[#0f172a]">
             <MathText>{title}</MathText>
           </span>
           {method.suitability ? (
-            <span className="block text-xs leading-5 text-[#787671]">
+            <span className="block text-xs leading-5 text-[#64748b]">
               <MathText>{method.suitability}</MathText>
             </span>
           ) : null}
         </span>
         <span
-          className={`mt-1 text-xs text-[#787671] transition-transform ${
+          className={`mt-1 text-xs text-[#64748b] transition-transform ${
             expanded ? "rotate-180" : ""
           }`}
         >
@@ -166,7 +166,7 @@ function MethodCard({
       </button>
 
       {expanded ? (
-        <div className="space-y-4 border-t border-[#ede9e4] p-4">
+        <div className="space-y-4 border-t border-[#e2e8f0] p-4">
           {steps.length ? (
             <StepList
               steps={steps}
@@ -175,13 +175,13 @@ function MethodCard({
               onToggleStep={onToggleStep}
             />
           ) : (
-            <p className="text-sm text-[#787671]">该方法暂无步骤</p>
+            <p className="text-sm text-[#64748b]">该方法暂无步骤</p>
           )}
 
           {method.final_answer ? (
-            <div className="rounded-lg border border-[#d9f3e1] bg-[#f5fbf7] p-3.5">
-              <h5 className="mb-1 text-sm font-semibold text-[#1aae39]">本方法答案</h5>
-              <p className="whitespace-pre-wrap text-sm leading-7 text-[#37352f]">
+            <div className="rounded-lg border border-[#d1fae5] bg-[#ecfdf5] p-3.5">
+              <h5 className="mb-1 text-sm font-semibold text-[#059669]">本方法答案</h5>
+              <p className="whitespace-pre-wrap text-sm leading-7 text-[#334155]">
                 <MathText>{method.final_answer}</MathText>
               </p>
             </div>
@@ -204,14 +204,14 @@ function CollapsibleListSection({
   accentBg: string;
 }) {
   return (
-    <details className="group rounded-lg border border-[#ede9e4]" open>
-      <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-base font-semibold text-[#1a1a1a] [&::-webkit-details-marker]:hidden">
+    <details className="group rounded-lg border border-[#e2e8f0]" open>
+      <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-base font-semibold text-[#0f172a] [&::-webkit-details-marker]:hidden">
         {title}
-        <span className="text-xs text-[#787671] transition-transform group-open:rotate-180">
+        <span className="text-xs text-[#64748b] transition-transform group-open:rotate-180">
           ▾
         </span>
       </summary>
-      <ul className="space-y-2 px-3.5 pb-3.5 text-sm leading-7 text-[#37352f]">
+      <ul className="space-y-2 px-3.5 pb-3.5 text-sm leading-7 text-[#334155]">
         {items.map((item, index) => (
           <li
             key={`${item}-${index}`}
@@ -259,7 +259,7 @@ export default function SolutionPanel({ solution }: SolutionPanelProps) {
 
   if (!hasContent) {
     return (
-      <div className="rounded-xl border border-dashed border-[#c8c4be] bg-[#fafaf9] p-6 text-sm leading-6 text-[#787671]">
+      <div className="rounded-xl border border-dashed border-[#cbd5e1] bg-[#f8fafc] p-6 text-sm leading-6 text-[#64748b]">
         暂无解题步骤。请检查 SolutionExplainer 是否已生成 methods 或 steps。
       </div>
     );
@@ -315,21 +315,21 @@ export default function SolutionPanel({ solution }: SolutionPanelProps) {
   };
 
   return (
-    <div className="space-y-5 rounded-xl border border-[#e5e3df] bg-white p-5">
+    <div className="space-y-5 rounded-xl border border-[#e2e8f0] bg-white p-5">
       {/* 思路概述 */}
       {overview ? (
         <section
           className={
             isValidationWarning
-              ? "rounded-lg border border-[#f5d75e] bg-[#fef7d6] p-4"
+              ? "rounded-lg border border-[#fde68a] bg-[#fef9c3] p-4"
               : "space-y-2"
           }
         >
           <h3
             className={
               isValidationWarning
-                ? "text-base font-semibold text-[#793400]"
-                : "text-base font-semibold text-[#1a1a1a]"
+                ? "text-base font-semibold text-[#9a3412]"
+                : "text-base font-semibold text-[#0f172a]"
             }
           >
             思路概述
@@ -337,8 +337,8 @@ export default function SolutionPanel({ solution }: SolutionPanelProps) {
           <p
             className={
               isValidationWarning
-                ? "mt-2 whitespace-pre-wrap text-sm leading-7 text-[#793400]"
-                : "whitespace-pre-wrap text-sm leading-7 text-[#37352f]"
+                ? "mt-2 whitespace-pre-wrap text-sm leading-7 text-[#9a3412]"
+                : "whitespace-pre-wrap text-sm leading-7 text-[#334155]"
             }
           >
             <MathText>{overview}</MathText>
@@ -348,9 +348,9 @@ export default function SolutionPanel({ solution }: SolutionPanelProps) {
 
       {/* 方法选择说明 */}
       {methodPolicy.reason ? (
-        <section className="rounded-lg border border-[#dcecfa] bg-[#dcecfa]/40 p-4">
-          <h3 className="mb-1 text-sm font-semibold text-[#005bab]">方法选择说明</h3>
-          <p className="whitespace-pre-wrap text-sm leading-7 text-[#37352f]">
+        <section className="rounded-lg border border-[#cffafe] bg-[#cffafe]/40 p-4">
+          <h3 className="mb-1 text-sm font-semibold text-[#0e7490]">方法选择说明</h3>
+          <p className="whitespace-pre-wrap text-sm leading-7 text-[#334155]">
             <MathText>{methodPolicy.reason}</MathText>
           </p>
         </section>
@@ -359,14 +359,14 @@ export default function SolutionPanel({ solution }: SolutionPanelProps) {
       {/* 解法区 */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold text-[#1a1a1a]">
+          <h3 className="text-base font-semibold text-[#0f172a]">
             {multiMethodMode ? `解法（共 ${methods.length} 种）` : "推理步骤"}
           </h3>
           {multiMethodMode || legacyStepsMode ? (
             <button
               type="button"
               onClick={toggleAll}
-              className="text-xs font-medium text-[#5645d4] transition-colors hover:text-[#4534b3]"
+              className="text-xs font-medium text-[#4f46e5] transition-colors hover:text-[#4338ca]"
             >
               {allCollapsed ? "全部展开" : "全部折叠"}
             </button>
@@ -395,7 +395,7 @@ export default function SolutionPanel({ solution }: SolutionPanelProps) {
             onToggleStep={toggleStep}
           />
         ) : (
-          <p className="rounded-lg border border-dashed border-[#c8c4be] bg-[#fafaf9] p-4 text-sm text-[#787671]">
+          <p className="rounded-lg border border-dashed border-[#cbd5e1] bg-[#f8fafc] p-4 text-sm text-[#64748b]">
             暂无解题步骤。请检查 SolutionExplainer 是否已生成 methods 或 steps。
           </p>
         )}
@@ -403,7 +403,7 @@ export default function SolutionPanel({ solution }: SolutionPanelProps) {
 
       {/* 最终答案 */}
       {finalAnswer ? (
-        <section className="rounded-lg border border-[#f5d75e] bg-[#f9e79f] p-4 text-[#37352f]">
+        <section className="rounded-lg border border-[#fde68a] bg-[#fef08a]/60 p-4 text-[#334155]">
           <h3 className="mb-2 text-base font-semibold">✅ 最终答案</h3>
           <p className="whitespace-pre-wrap text-sm leading-7">
             <MathText>{finalAnswer}</MathText>
@@ -416,8 +416,8 @@ export default function SolutionPanel({ solution }: SolutionPanelProps) {
         <CollapsibleListSection
           title="常见误区"
           items={commonMistakes}
-          accentBorder="#dd5b00"
-          accentBg="#ffe8d4"
+          accentBorder="#ea580c"
+          accentBg="#ffedd5"
         />
       ) : null}
 
@@ -425,8 +425,8 @@ export default function SolutionPanel({ solution }: SolutionPanelProps) {
         <CollapsibleListSection
           title="观察提示"
           items={visualizationTips}
-          accentBorder="#0075de"
-          accentBg="#dcecfa"
+          accentBorder="#0891b2"
+          accentBg="#cffafe"
         />
       ) : null}
     </div>

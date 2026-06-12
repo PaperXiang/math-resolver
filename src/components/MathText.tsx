@@ -37,12 +37,15 @@ function splitMixed(text: string): Part[] {
   let match: RegExpExecArray | null;
 
   while ((match = pattern.exec(text)) !== null) {
-    const explicitMath =
-      match[1] ?? match[2] ?? match[3] ?? match[4];
+    const explicitMath = match[1] ?? match[2] ?? match[3] ?? match[4];
     const bareCandidate = match[5] ?? match[6];
 
     // 裸括号内容不像 LaTeX 时按普通文本处理
-    if (explicitMath === undefined && bareCandidate !== undefined && !looksLikeLatex(bareCandidate)) {
+    if (
+      explicitMath === undefined &&
+      bareCandidate !== undefined &&
+      !looksLikeLatex(bareCandidate)
+    ) {
       continue;
     }
 

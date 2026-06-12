@@ -47,13 +47,13 @@ export default function UploadPanel({
   };
 
   return (
-    <section className="space-y-5 rounded-xl border border-[#e5e3df] bg-white p-5">
+    <section className="space-y-4 rounded-xl border border-[#e2e8f0] bg-white p-5">
       <div className="space-y-1">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7b3ff2]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#4f46e5]">
           Upload
         </p>
-        <h2 className="text-lg font-semibold text-[#1a1a1a]">上传几何题目</h2>
-        <p className="text-sm leading-6 text-[#5d5b54]">
+        <h2 className="text-lg font-semibold text-[#0f172a]">上传几何题目</h2>
+        <p className="text-sm leading-6 text-[#475569]">
           支持题目截图或照片，可直接拖拽到下方区域。
         </p>
       </div>
@@ -85,10 +85,10 @@ export default function UploadPanel({
         }}
         className={
           dragging
-            ? "w-full overflow-hidden rounded-xl border-2 border-dashed border-[#5645d4] bg-[#e6e0f5]/50 transition-colors"
+            ? "w-full overflow-hidden rounded-xl border-2 border-dashed border-[#4f46e5] bg-[#e0e7ff]/50 transition-colors"
             : previewUrl
-              ? "w-full overflow-hidden rounded-xl border border-[#e5e3df] bg-[#fafaf9] transition-colors hover:border-[#c8c4be]"
-              : "w-full overflow-hidden rounded-xl border-2 border-dashed border-[#c8c4be] bg-[#fafaf9] transition-colors hover:border-[#5645d4] hover:bg-[#e6e0f5]/30"
+              ? "w-full overflow-hidden rounded-xl border border-[#e2e8f0] bg-[#f8fafc] transition-colors hover:border-[#cbd5e1]"
+              : "w-full overflow-hidden rounded-xl border-2 border-dashed border-[#cbd5e1] bg-[#f8fafc] transition-colors hover:border-[#4f46e5] hover:bg-[#e0e7ff]/30"
         }
       >
         {previewUrl ? (
@@ -96,21 +96,21 @@ export default function UploadPanel({
           <img
             src={previewUrl}
             alt="题目图片预览"
-            className="max-h-[320px] w-full object-contain"
+            className="max-h-[220px] w-full object-contain"
           />
         ) : (
-          <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 px-6 text-center text-sm text-[#787671]">
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#e6e0f5] text-lg">
+          <div className="flex min-h-[160px] flex-col items-center justify-center gap-2 px-6 text-center text-sm text-[#64748b]">
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#e0e7ff] text-lg">
               📷
             </span>
-            <p className="font-medium text-[#37352f]">点击选择或拖拽图片到这里</p>
+            <p className="font-medium text-[#334155]">点击选择或拖拽图片到这里</p>
             <p className="text-xs">PNG / JPG · 建议清晰完整的题目截图</p>
           </div>
         )}
       </button>
 
       {file ? (
-        <div className="flex items-center justify-between gap-2 rounded-lg bg-[#f6f5f4] px-3 py-2 text-xs text-[#5d5b54]">
+        <div className="flex items-center justify-between gap-2 rounded-lg bg-[#f1f5f9] px-3 py-2 text-xs text-[#475569]">
           <span className="truncate" title={file.name}>
             {file.name} · {Math.ceil(file.size / 1024)} KB
           </span>
@@ -118,35 +118,35 @@ export default function UploadPanel({
             type="button"
             disabled={loading}
             onClick={() => acceptFile(null)}
-            className="shrink-0 font-medium text-[#e03131] hover:underline"
+            className="shrink-0 font-medium text-[#dc2626] hover:underline"
           >
             移除
           </button>
         </div>
       ) : null}
 
-      <label className="block space-y-2">
-        <span className="text-sm font-medium text-[#37352f]">补充题干</span>
+      <label className="block space-y-1.5">
+        <span className="text-sm font-medium text-[#334155]">补充题干</span>
         <textarea
           value={questionText}
           onChange={(event) => setQuestionText(event.target.value)}
-          className="min-h-20 w-full resize-y rounded-lg border border-[#c8c4be] bg-white px-3 py-2.5 text-sm leading-6 text-[#1a1a1a] outline-none transition-colors focus:border-[#5645d4] focus:ring-2 focus:ring-[#d6b6f6]"
+          className="min-h-20 w-full resize-y rounded-lg border border-[#cbd5e1] bg-white px-3 py-2.5 text-sm leading-6 text-[#0f172a] outline-none transition-colors focus:border-[#4f46e5] focus:ring-2 focus:ring-[#c7d2fe]"
           disabled={loading}
         />
       </label>
 
-      <label className="block space-y-2">
-        <span className="text-sm font-medium text-[#37352f]">额外提示</span>
+      <label className="block space-y-1.5">
+        <span className="text-sm font-medium text-[#334155]">额外提示</span>
         <textarea
           value={userHint}
           onChange={(event) => setUserHint(event.target.value)}
-          className="min-h-16 w-full resize-y rounded-lg border border-[#c8c4be] bg-white px-3 py-2.5 text-sm leading-6 text-[#1a1a1a] outline-none transition-colors focus:border-[#5645d4] focus:ring-2 focus:ring-[#d6b6f6]"
+          className="min-h-16 w-full resize-y rounded-lg border border-[#cbd5e1] bg-white px-3 py-2.5 text-sm leading-6 text-[#0f172a] outline-none transition-colors focus:border-[#4f46e5] focus:ring-2 focus:ring-[#c7d2fe]"
           disabled={loading}
         />
       </label>
 
       {localError ? (
-        <p className="rounded-lg bg-[#fde0ec] px-3 py-2 text-sm text-[#a02e6d]">
+        <p className="rounded-lg bg-[#fee2e2] px-3 py-2 text-sm text-[#be123c]">
           {localError}
         </p>
       ) : null}
@@ -155,7 +155,7 @@ export default function UploadPanel({
         type="button"
         onClick={handleSubmit}
         disabled={loading}
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#5645d4] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#4534b3] disabled:bg-[#e5e3df] disabled:text-[#bbb8b1]"
+        className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#4f46e5] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#4338ca] disabled:bg-[#e2e8f0] disabled:text-[#94a3b8]"
       >
         {loading ? (
           <>

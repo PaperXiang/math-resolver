@@ -32,12 +32,12 @@ type Scene3DViewerProps = {
 
 /* ===== 颜色 ===== */
 const COLOR_BG = 0xffffff;
-const COLOR_POINT = 0x37352f;
-const COLOR_EDGE = 0x5d5b54;
-const COLOR_AUX = 0xa4a097;
-const COLOR_TARGET = 0xdd5b00;
-const COLOR_HIGHLIGHT = 0x5645d4;
-const COLOR_FACE = 0x5645d4;
+const COLOR_POINT = 0x334155;
+const COLOR_EDGE = 0x475569;
+const COLOR_AUX = 0x94a3b8;
+const COLOR_TARGET = 0xea580c;
+const COLOR_HIGHLIGHT = 0x4f46e5;
+const COLOR_FACE = 0x4f46e5;
 
 /** A1 -> A₁ */
 function toSubscriptLabel(text: string): string {
@@ -57,6 +57,26 @@ function formatLength(value: number): string {
   const rounded = Math.round(value * 100) / 100;
   return `${rounded}`;
 }
+
+type SceneRefs = {
+  renderer: THREE.WebGLRenderer;
+  camera: THREE.PerspectiveCamera | THREE.OrthographicCamera;
+  controls: OrbitControls;
+  threeScene: THREE.Scene;
+  pointMeshes: Map<string, THREE.Mesh>;
+  segmentLines: Map<string, THREE.Line>;
+  faceMeshes: Map<string, THREE.Mesh>;
+  labelData: Array<{ element: HTMLDivElement; position: THREE.Vector3 }>;
+  /** 条件标注（角度弧 / 垂直符号）的容器 */
+  annotationGroup: THREE.Group;
+  /** 标注产生的临时标签，切换高亮时移除 */
+  annotationLabels: Array<{ element: HTMLDivElement; position: THREE.Vector3 }>;
+  labelLayer: HTMLDivElement;
+  sceneRadius: number;
+  defaultCamera: { position: THREE.Vector3; target: THREE.Vector3 };
+  pointRadius: number;
+  disposed: boolean;
+};
 
 /** 清空角度弧线 / 垂直符号 / 临时标签 */
 function clearAnnotations(refs: SceneRefs) {
@@ -80,7 +100,7 @@ function makeAnnotationLabel(
   const element = document.createElement("div");
   element.textContent = text;
   element.style.cssText =
-    "position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:600;color:#5645d4;pointer-events:none;user-select:none;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 4px #fff;";
+    "position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:600;color:#4f46e5;pointer-events:none;user-select:none;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 4px #fff;";
   refs.labelLayer.appendChild(element);
   refs.annotationLabels.push({ element, position: position.clone() });
 }
@@ -90,26 +110,6 @@ function makeAnnotationLine(refs: SceneRefs, points: THREE.Vector3[]) {
   const material = new THREE.LineBasicMaterial({ color: COLOR_HIGHLIGHT });
   refs.annotationGroup.add(new THREE.Line(geometry, material));
 }
-
-type SceneRefs = {
-  renderer: THREE.WebGLRenderer;
-  camera: THREE.PerspectiveCamera | THREE.OrthographicCamera;
-  controls: OrbitControls;
-  threeScene: THREE.Scene;
-  pointMeshes: Map<string, THREE.Mesh>;
-  segmentLines: Map<string, THREE.Line>;
-  faceMeshes: Map<string, THREE.Mesh>;
-  labelData: Array<{ element: HTMLDivElement; position: THREE.Vector3 }>;
-  /** 条件标注（角度弧 / 垂直符号）的容器 */
-  annotationGroup: THREE.Group;
-  /** 标注产生的临时标签，切换高亮时移除 */
-  annotationLabels: Array<{ element: HTMLDivElement; position: THREE.Vector3 }>;
-  labelLayer: HTMLDivElement;
-  sceneRadius: number;
-  defaultCamera: { position: THREE.Vector3; target: THREE.Vector3 };
-  pointRadius: number;
-  disposed: boolean;
-};
 
 export default function Scene3DViewer({
   scene,
@@ -272,8 +272,7 @@ export default function Scene3DViewer({
       const isAux = segment.role === "auxiliary" || segment.role === "aux";
       const material = new THREE.LineBasicMaterial({
         color: isTarget ? COLOR_TARGET : isAux ? COLOR_AUX : COLOR_EDGE,
-        linewidth:
-          typeof style.lineWidth === "number" ? style.lineWidth : 1,
+        linewidth: typeof style.lineWidth === "number" ? style.lineWidth : 1,
       });
       const geometry = new THREE.BufferGeometry().setFromPoints([from, to]);
       const line = new THREE.Line(geometry, material);
@@ -336,12 +335,10 @@ export default function Scene3DViewer({
         (label) => label.target === point.id || label.id === point.id,
       )?.text;
       const element = document.createElement("div");
-      element.textContent = toSubscriptLabel(
-        labelText || point.label || point.id,
-      );
+      element.textContent = toSubscriptLabel(labelText || point.label || point.id);
       element.dataset.pointId = point.id;
       element.style.cssText =
-        "position:absolute;transform:translate(6px,-14px);font-size:13px;font-weight:600;color:#37352f;pointer-events:none;user-select:none;text-shadow:0 0 3px #fff,0 0 3px #fff;";
+        "position:absolute;transform:translate(6px,-14px);font-size:13px;font-weight:600;color:#334155;pointer-events:none;user-select:none;text-shadow:0 0 3px #fff,0 0 3px #fff;";
       labelLayer.appendChild(element);
       labelData.push({ element, position });
     });
@@ -455,7 +452,7 @@ export default function Scene3DViewer({
     });
     refs.labelData.forEach(({ element }) => {
       const highlighted = highlightPoints.has(element.dataset.pointId ?? "");
-      element.style.color = highlighted ? "#5645d4" : "#37352f";
+      element.style.color = highlighted ? "#4f46e5" : "#334155";
     });
 
     refs.segmentLines.forEach((line, id) => {
@@ -607,23 +604,23 @@ export default function Scene3DViewer({
     const constraintErrors = validation?.constraint_errors ?? [];
 
     return (
-      <div className="rounded-xl border border-[#f3b3b3] bg-white p-6">
-        <div className="flex min-h-[320px] flex-col justify-center gap-4 text-center">
+      <div className="flex h-full min-h-[360px] flex-col justify-center rounded-2xl border border-[#fecaca] bg-white p-6 shadow-sm">
+        <div className="flex flex-col justify-center gap-4 text-center">
           <div className="mx-auto max-w-xl space-y-2">
-            <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-[#fde0ec] text-lg">
+            <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-[#fee2e2] text-lg">
               ⚠️
             </span>
-            <h3 className="text-base font-semibold text-[#e03131]">
+            <h3 className="text-base font-semibold text-[#dc2626]">
               几何建模未通过校验，已阻止错误图形渲染。
             </h3>
             {message ? (
-              <p className="text-sm leading-6 text-[#5d5b54]">{message}</p>
+              <p className="text-sm leading-6 text-[#475569]">{message}</p>
             ) : null}
           </div>
           {constraintErrors.length ? (
-            <ul className="mx-auto w-full max-w-xl space-y-2 text-left text-sm leading-6 text-[#e03131]">
+            <ul className="mx-auto w-full max-w-xl space-y-2 text-left text-sm leading-6 text-[#dc2626]">
               {constraintErrors.map((item, index) => (
-                <li key={`${item}-${index}`} className="rounded-md bg-[#fff7f7] px-3 py-2">
+                <li key={`${item}-${index}`} className="rounded-md bg-[#fef2f2] px-3 py-2">
                   {item}
                 </li>
               ))}
@@ -636,12 +633,12 @@ export default function Scene3DViewer({
 
   if (!hasRenderableScene) {
     return (
-      <div className="rounded-xl border border-dashed border-[#c8c4be] bg-[#fafaf9] p-6">
-        <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 text-center text-sm text-[#787671]">
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#dcecfa] text-xl">
+      <div className="flex h-full min-h-[360px] flex-col justify-center rounded-2xl border border-dashed border-[#cbd5e1] bg-[#f8fafc] p-6">
+        <div className="flex flex-col items-center justify-center gap-3 text-center text-sm text-[#64748b]">
+          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#e0e7ff] text-xl">
             🧊
           </span>
-          <h3 className="text-base font-semibold text-[#37352f]">
+          <h3 className="text-base font-semibold text-[#334155]">
             {status && !statusOk ? "解析未成功，暂无法渲染" : "暂无可视化结果"}
           </h3>
           {message ? <p className="max-w-xl leading-6">{message}</p> : null}
@@ -651,65 +648,68 @@ export default function Scene3DViewer({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[#e5e3df] bg-white">
-      <div className="flex items-center justify-between gap-3 border-b border-[#ede9e4] bg-[#fafaf9] px-4 py-2">
-        <p className="text-xs text-[#787671]">
-          左键旋转 · 滚轮缩放 · 右键平移 · 点击空白取消高亮
-        </p>
-        <div className="flex items-center gap-2">
-          <div className="flex overflow-hidden rounded-md border border-[#c8c4be] text-xs font-medium">
-            <button
-              type="button"
-              onClick={() => setCameraType("orthographic")}
-              className={
-                cameraType === "orthographic"
-                  ? "bg-[#5645d4] px-2.5 py-1 text-white"
-                  : "bg-white px-2.5 py-1 text-[#5d5b54] transition-colors hover:text-[#5645d4]"
-              }
-            >
-              正交
-            </button>
-            <button
-              type="button"
-              onClick={() => setCameraType("perspective")}
-              className={
-                cameraType === "perspective"
-                  ? "bg-[#5645d4] px-2.5 py-1 text-white"
-                  : "bg-white px-2.5 py-1 text-[#5d5b54] transition-colors hover:text-[#5645d4]"
-              }
-            >
-              透视
-            </button>
-          </div>
+    <div
+      className="relative h-full min-h-[440px] w-full overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-[0_4px_24px_rgba(15,23,42,0.06)]"
+      onPointerDown={(event) => {
+        // 记录按下位置，区分拖拽旋转与单击空白
+        (event.currentTarget as HTMLDivElement).dataset.downAt = `${event.clientX},${event.clientY}`;
+      }}
+      onPointerUp={(event) => {
+        const downAt = (event.currentTarget as HTMLDivElement).dataset.downAt;
+        if (!downAt) {
+          return;
+        }
+        const [x, y] = downAt.split(",").map(Number);
+        const moved = Math.hypot(event.clientX - x, event.clientY - y);
+        if (moved < 4) {
+          onClearHighlight?.();
+        }
+      }}
+    >
+      <div ref={containerRef} className="absolute inset-0" />
+      <div
+        ref={labelLayerRef}
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      />
+
+      {/* 悬浮工具栏：右上角，不占画布行 */}
+      <div className="absolute right-3 top-3 z-10 flex items-center gap-2">
+        <div className="flex overflow-hidden rounded-lg border border-[#e2e8f0] bg-white/90 text-xs font-medium shadow-sm backdrop-blur">
           <button
             type="button"
-            onClick={() => setResetCounter((value) => value + 1)}
-            className="rounded-md border border-[#c8c4be] bg-white px-3 py-1 text-xs font-medium text-[#37352f] transition-colors hover:border-[#5645d4] hover:text-[#5645d4]"
+            onClick={() => setCameraType("orthographic")}
+            className={
+              cameraType === "orthographic"
+                ? "bg-[#4f46e5] px-2.5 py-1.5 text-white"
+                : "px-2.5 py-1.5 text-[#475569] transition-colors hover:text-[#4f46e5]"
+            }
           >
-            重置视角
+            正交
+          </button>
+          <button
+            type="button"
+            onClick={() => setCameraType("perspective")}
+            className={
+              cameraType === "perspective"
+                ? "bg-[#4f46e5] px-2.5 py-1.5 text-white"
+                : "px-2.5 py-1.5 text-[#475569] transition-colors hover:text-[#4f46e5]"
+            }
+          >
+            透视
           </button>
         </div>
+        <button
+          type="button"
+          onClick={() => setResetCounter((value) => value + 1)}
+          className="rounded-lg border border-[#e2e8f0] bg-white/90 px-3 py-1.5 text-xs font-medium text-[#334155] shadow-sm backdrop-blur transition-colors hover:border-[#4f46e5] hover:text-[#4f46e5]"
+        >
+          重置视角
+        </button>
       </div>
-      <div
-        className="relative h-[440px] w-full sm:h-[480px] xl:h-[600px]"
-        onPointerDown={(event) => {
-          // 记录按下位置，区分拖拽旋转与单击空白
-          (event.currentTarget as HTMLDivElement).dataset.downAt = `${event.clientX},${event.clientY}`;
-        }}
-        onPointerUp={(event) => {
-          const downAt = (event.currentTarget as HTMLDivElement).dataset.downAt;
-          if (!downAt) {
-            return;
-          }
-          const [x, y] = downAt.split(",").map(Number);
-          const moved = Math.hypot(event.clientX - x, event.clientY - y);
-          if (moved < 4) {
-            onClearHighlight?.();
-          }
-        }}
-      >
-        <div ref={containerRef} className="absolute inset-0" />
-        <div ref={labelLayerRef} className="pointer-events-none absolute inset-0 overflow-hidden" />
+
+      {/* 操作提示：左下角 */}
+      <div className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-md bg-white/80 px-2.5 py-1 text-[11px] text-[#64748b] shadow-sm backdrop-blur">
+        左键旋转 · 滚轮缩放 · 右键平移 · 点击空白取消高亮
       </div>
     </div>
   );

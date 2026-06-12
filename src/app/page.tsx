@@ -45,18 +45,18 @@ const STATUS_LABELS: Record<string, string> = {
 
 function getStatusBadgeClass(status?: string) {
   if (status === "ok") {
-    return "rounded-md bg-[#d9f3e1] px-3 py-1 text-xs font-semibold text-[#1aae39]";
+    return "rounded-md bg-[#d1fae5] px-2.5 py-0.5 text-xs font-semibold text-[#059669]";
   }
 
   if (status === "error") {
-    return "rounded-md bg-[#fde0ec] px-3 py-1 text-xs font-semibold text-[#a02e6d]";
+    return "rounded-md bg-[#fee2e2] px-2.5 py-0.5 text-xs font-semibold text-[#be123c]";
   }
 
   if (status === "need_confirm" || status === "unsupported_or_uncertain") {
-    return "rounded-md bg-[#fef7d6] px-3 py-1 text-xs font-semibold text-[#793400]";
+    return "rounded-md bg-[#fef9c3] px-2.5 py-0.5 text-xs font-semibold text-[#9a3412]";
   }
 
-  return "rounded-md bg-[#e6e0f5] px-3 py-1 text-xs font-semibold text-[#391c57]";
+  return "rounded-md bg-[#e0e7ff] px-2.5 py-0.5 text-xs font-semibold text-[#3730a3]";
 }
 
 /** 按 id 在 conditionBindings / highlightGroups 中查找高亮绑定 */
@@ -145,6 +145,9 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<WorkflowResult | null>(null);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [leftTab, setLeftTab] = useState<"conditions" | "validation">("conditions");
+  const [showDebug, setShowDebug] = useState(false);
   const previewUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -194,6 +197,7 @@ export default function Home() {
     setError(null);
     setResult(null);
     setSelectedItemId(null);
+    setShowUploadModal(false);
     console.info(`${LOG_PREFIX} 开始解析流程`, {
       traceId,
       fileName: selectedFile.name,
@@ -259,6 +263,7 @@ export default function Home() {
       }
 
       setResult(solvePayload.result);
+      setShowUploadModal(false);
       console.info(`${LOG_PREFIX} 解析流程完成`, {
         traceId,
         elapsedMs: Math.round(performance.now() - startedAt),
@@ -286,6 +291,7 @@ export default function Home() {
     result?.constraints_summary?.problem_latex?.split("\n")[0]?.slice(0, 60) || null;
   const uncertainty = result?.constraints_summary?.uncertainty ?? [];
   const constraintErrors = result?.validation?.constraint_errors ?? [];
+  const hasResult = Boolean(result);
 
   const highlightBinding = useMemo(
     () => findBinding(result, selectedItemId),
@@ -296,78 +302,112 @@ export default function Home() {
     [result, selectedItemId],
   );
 
+  const uploadPanel = (
+    <UploadPanel
+      file={file}
+      previewUrl={previewUrl}
+      loading={loading}
+      onFileChange={handleFileChange}
+      onSubmit={handleSubmit}
+    />
+  );
+
   return (
-    <main className="flex min-h-screen flex-col bg-[#f4f4f7] text-[#1a1a1a]">
-      {/* ===== Header：工作台顶栏 ===== */}
-      <header className="sticky top-0 z-20 border-b border-[#1a2a52] bg-[#0a1530] text-white">
-        <div className="mx-auto flex h-14 w-full max-w-[1600px] items-center gap-4 px-4 sm:px-6">
+    <main className="flex min-h-screen flex-col bg-[#f1f5f9] pb-10 text-[#0f172a]">
+      {/* ===== Header：轻量顶栏 ===== */}
+      <header className="sticky top-0 z-30 border-b border-[#e2e8f0] bg-white/90 backdrop-blur">
+        <div className="mx-auto flex h-14 w-full max-w-[1680px] items-center gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#5645d4] to-[#7b3ff2] text-sm font-bold shadow-[0_2px_8px_rgba(86,69,212,0.5)]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#4f46e5] text-sm font-bold text-white">
               G
             </span>
             <div className="leading-tight">
               <span className="block text-[15px] font-semibold tracking-tight">
                 GeoMind
               </span>
-              <span className="hidden text-[10px] font-medium text-[#7d87a8] sm:block">
+              <span className="hidden text-[10px] font-medium text-[#94a3b8] sm:block">
                 空间几何智能解题工作台
               </span>
             </div>
           </div>
-          <div className="ml-auto flex min-w-0 items-center gap-3">
-            {problemTitle ? (
-              <span
-                className="hidden max-w-[460px] truncate text-[13px] text-[#a4abc4] md:inline"
-                title={result?.constraints_summary?.problem_latex}
-              >
-                {problemTitle}
-              </span>
-            ) : null}
-            <span className={getStatusBadgeClass(result?.status)}>
-              {statusLabel}
+          {problemTitle ? (
+            <span
+              className="hidden min-w-0 max-w-[420px] truncate text-[13px] text-[#64748b] md:inline"
+              title={result?.constraints_summary?.problem_latex}
+            >
+              {problemTitle}
             </span>
+          ) : null}
+          <div className="ml-auto flex items-center gap-2.5">
+            <span className={getStatusBadgeClass(result?.status)}>{statusLabel}</span>
+            {hasResult || loading ? (
+              <button
+                type="button"
+                onClick={() => setShowUploadModal(true)}
+                disabled={loading}
+                className="rounded-lg bg-[#4f46e5] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#4338ca] disabled:bg-[#e2e8f0] disabled:text-[#94a3b8]"
+              >
+                上传新题
+              </button>
+            ) : null}
           </div>
         </div>
       </header>
 
-      {/* ===== Workbench：移动端单列，lg 两栏，xl 三栏 ===== */}
-      <div className="mx-auto grid w-full max-w-[1600px] flex-1 gap-5 px-4 py-5 sm:px-6 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_400px]">
-        {/* ---- ① 输入区（左上）---- */}
-        <div className="min-w-0 max-lg:order-1 lg:col-start-1 lg:row-start-1">
-          <UploadPanel
-            file={file}
-            previewUrl={previewUrl}
-            loading={loading}
-            onFileChange={handleFileChange}
-            onSubmit={handleSubmit}
-          />
-        </div>
-
-        {/* ---- ② 画布区（中央主视觉）---- */}
-        <section className="min-w-0 space-y-4 max-lg:order-2 lg:col-start-2 lg:row-start-1 xl:row-span-2">
-          {/* 状态条：轻量，不抢主视觉 */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#e5e3df] bg-white px-4 py-2.5">
-            <span className={getStatusBadgeClass(result?.status)}>
-              {result?.status || (loading ? "processing" : "idle")}
-            </span>
-            <span className="hidden rounded-md bg-[#f0eeec] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#787671] sm:inline">
-              {result?.mvp || MVP_MODE}
-            </span>
-            <p className="min-w-0 flex-1 truncate text-[13px] leading-6 text-[#5d5b54]" title={result?.message}>
-              {result?.message ||
-                (loading
-                  ? "正在上传图片并调用 Bailian Workflow..."
-                  : "上传题目图片并点击开始解析")}
-            </p>
-            {loading ? (
-              <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-[#d6b6f6] border-t-[#5645d4]" />
-            ) : null}
+      {/* ===== Workbench 三栏 ===== */}
+      <div className="mx-auto grid w-full max-w-[1680px] flex-1 gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[300px_minmax(0,1fr)_390px] lg:items-start">
+        {/* ---- 左栏：题目信息（条件 | 校验 Tab）---- */}
+        <aside className="order-2 min-w-0 lg:order-1 lg:sticky lg:top-[72px] lg:flex lg:max-h-[calc(100vh-120px)] lg:flex-col">
+          <div className="flex h-full min-h-0 flex-col rounded-xl border border-[#e2e8f0] bg-white">
+            <div className="flex shrink-0 gap-1 border-b border-[#e2e8f0] p-2">
+              <button
+                type="button"
+                onClick={() => setLeftTab("conditions")}
+                className={
+                  leftTab === "conditions"
+                    ? "flex-1 rounded-lg bg-[#e0e7ff] px-3 py-1.5 text-xs font-semibold text-[#3730a3]"
+                    : "flex-1 rounded-lg px-3 py-1.5 text-xs font-medium text-[#64748b] transition-colors hover:bg-[#f1f5f9]"
+                }
+              >
+                题目条件
+              </button>
+              <button
+                type="button"
+                onClick={() => setLeftTab("validation")}
+                className={
+                  leftTab === "validation"
+                    ? "flex-1 rounded-lg bg-[#e0e7ff] px-3 py-1.5 text-xs font-semibold text-[#3730a3]"
+                    : "flex-1 rounded-lg px-3 py-1.5 text-xs font-medium text-[#64748b] transition-colors hover:bg-[#f1f5f9]"
+                }
+              >
+                几何校验
+                {validationFailed ? (
+                  <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-[#dc2626]" />
+                ) : null}
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+              {leftTab === "conditions" ? (
+                <ConstraintPanel
+                  summary={result?.constraints_summary}
+                  selectedId={selectedItemId}
+                  onSelectItem={(id) =>
+                    setSelectedItemId((current) => (current === id ? null : id))
+                  }
+                />
+              ) : (
+                <ValidationPanel validation={result?.validation} />
+              )}
+            </div>
           </div>
+        </aside>
 
-          {/* 错误 / 校验提示 */}
+        {/* ---- 中栏：3D 画布（主视觉）---- */}
+        <section className="order-1 flex min-w-0 flex-col gap-3 lg:order-2 lg:sticky lg:top-[72px] lg:h-[calc(100vh-120px)]">
+          {/* 错误 / 校验提示（仅出错时出现） */}
           {error ? (
-            <div className="flex items-start gap-3 rounded-xl border border-[#f3b3b3] bg-[#fff7f7] p-4 text-sm leading-6 text-[#e03131]">
-              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#e03131] text-[11px] font-bold text-white">
+            <div className="flex shrink-0 items-start gap-3 rounded-xl border border-[#fecaca] bg-[#fef2f2] p-3.5 text-sm leading-6 text-[#dc2626]">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#dc2626] text-[11px] font-bold text-white">
                 !
               </span>
               {error}
@@ -375,12 +415,12 @@ export default function Home() {
           ) : null}
 
           {statusNotOk ? (
-            <div className="space-y-3 rounded-xl border border-[#f3b3b3] bg-[#fff7f7] p-4 text-sm leading-6">
-              <p className="font-semibold text-[#e03131]">
+            <div className="shrink-0 space-y-2 rounded-xl border border-[#fecaca] bg-[#fef2f2] p-3.5 text-sm leading-6">
+              <p className="font-semibold text-[#dc2626]">
                 {result?.message || "Workflow 返回非 ok 状态，已阻止图形渲染。"}
               </p>
               {constraintErrors.length ? (
-                <ul className="space-y-1.5 text-[#e03131]">
+                <ul className="space-y-1.5 text-[#dc2626]">
                   {constraintErrors.map((item, index) => (
                     <li key={`${item}-${index}`} className="rounded-md bg-white px-3 py-2">
                       {item}
@@ -389,9 +429,9 @@ export default function Home() {
                 </ul>
               ) : null}
               {uncertainty.length ? (
-                <ul className="space-y-1.5 text-[#793400]">
+                <ul className="space-y-1.5 text-[#9a3412]">
                   {uncertainty.map((item, index) => (
-                    <li key={`${item}-${index}`} className="rounded-md bg-[#fef7d6] px-3 py-2">
+                    <li key={`${item}-${index}`} className="rounded-md bg-[#fef9c3] px-3 py-2">
                       {item}
                     </li>
                   ))}
@@ -401,67 +441,152 @@ export default function Home() {
           ) : null}
 
           {validationFailed && !statusNotOk ? (
-            <div className="rounded-xl border border-[#f5d75e] bg-[#fef7d6] p-4 text-sm leading-6 text-[#793400]">
-              几何建模未通过校验，因此没有渲染错误图形。请检查题目条件。
+            <div className="shrink-0 rounded-xl border border-[#fde68a] bg-[#fef9c3] px-3.5 py-2.5 text-sm leading-6 text-[#9a3412]">
+              几何建模未通过校验，已阻止错误图形渲染。详情见左侧「几何校验」。
             </div>
           ) : null}
 
-          {/* 3D 画布 */}
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-              <h2 className="text-sm font-semibold uppercase tracking-[0.06em] text-[#787671]">
-                3D 几何画布
-              </h2>
-              {highlightBinding ? (
-                <span className="rounded-md bg-[#e6e0f5] px-2 py-1 text-xs font-semibold text-[#391c57]">
-                  高亮：{highlightBinding.id}
-                  {highlightBinding.points?.length
-                    ? ` · ${highlightBinding.points.join("、")}`
-                    : ""}
-                </span>
-              ) : null}
-            </div>
-            <Scene3DViewer
-              scene={result?.scene}
-              status={result?.status}
-              validation={result?.validation}
-              message={result?.message}
-              highlightBinding={highlightBinding}
-              highlightAnnotation={highlightAnnotation}
-              onClearHighlight={() => setSelectedItemId(null)}
-            />
+          {/* 画布 / 首次上传引导 / 解析等待 */}
+          <div className="h-[60vh] min-h-[420px] flex-1 lg:h-auto lg:min-h-0">
+            {loading ? (
+              <div className="flex h-full min-h-[360px] flex-col items-center justify-center gap-4 rounded-2xl border border-[#e2e8f0] bg-white shadow-[0_4px_24px_rgba(15,23,42,0.06)]">
+                <span className="h-10 w-10 animate-spin rounded-full border-[3px] border-[#c7d2fe] border-t-[#4f46e5]" />
+                <div className="space-y-1 text-center">
+                  <p className="text-sm font-semibold text-[#334155]">正在解析题目...</p>
+                  <p className="text-xs text-[#94a3b8]">
+                    上传图片 → 调用 Bailian Workflow → 生成 3D 场景，约需十几秒
+                  </p>
+                </div>
+              </div>
+            ) : !hasResult ? (
+              <div className="mx-auto h-full max-w-xl overflow-y-auto py-1">
+                {uploadPanel}
+              </div>
+            ) : (
+              <Scene3DViewer
+                scene={result?.scene}
+                status={result?.status}
+                validation={result?.validation}
+                message={result?.message}
+                highlightBinding={highlightBinding}
+                highlightAnnotation={highlightAnnotation}
+                onClearHighlight={() => setSelectedItemId(null)}
+              />
+            )}
           </div>
+
+          {/* 高亮联动提示条 */}
+          {highlightBinding ? (
+            <div className="flex shrink-0 items-center gap-2 rounded-lg border border-[#c7d2fe] bg-[#e0e7ff]/60 px-3 py-1.5 text-xs font-medium text-[#3730a3]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#4f46e5]" />
+              正在高亮：{highlightBinding.id}
+              {highlightBinding.points?.length
+                ? ` · ${highlightBinding.points.join("、")}`
+                : ""}
+              <button
+                type="button"
+                onClick={() => setSelectedItemId(null)}
+                className="ml-auto rounded px-1.5 py-0.5 text-[#4f46e5] transition-colors hover:bg-white"
+              >
+                取消 ✕
+              </button>
+            </div>
+          ) : null}
         </section>
 
-        {/* ---- ③ 题目信息区（左下）---- */}
-        <div className="min-w-0 space-y-5 max-lg:order-3 lg:col-start-1 lg:row-start-2 xl:sticky xl:top-[72px] xl:max-h-[calc(100vh-92px)] xl:self-start xl:overflow-y-auto xl:pr-0.5">
-          <ConstraintPanel
-            summary={result?.constraints_summary}
-            selectedId={selectedItemId}
-            onSelectItem={(id) =>
-              setSelectedItemId((current) => (current === id ? null : id))
-            }
-          />
-          <ValidationPanel validation={result?.validation} />
-        </div>
-
-        {/* ---- ④ 解析区（右栏 / lg 时画布下方）---- */}
-        <section className="min-w-0 space-y-2 max-lg:order-4 lg:col-start-2 lg:row-start-2 xl:sticky xl:top-[72px] xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:max-h-[calc(100vh-92px)] xl:self-start xl:overflow-y-auto xl:pr-0.5">
-          <h2 className="px-0.5 text-sm font-semibold uppercase tracking-[0.06em] text-[#787671]">
-            解题解析
-          </h2>
+        {/* ---- 右栏：解题解析 ---- */}
+        <section className="order-3 min-w-0 lg:sticky lg:top-[72px] lg:max-h-[calc(100vh-120px)] lg:overflow-y-auto lg:pr-0.5">
           <SolutionPanel solution={result?.solution} />
         </section>
+      </div>
 
-        {/* ---- ⑤ Debug（底部全宽，默认折叠弱化）---- */}
-        <div className="max-lg:order-5 lg:col-span-2 xl:col-span-3">
-          <ResultDebugPanel result={result} />
+      {/* ===== 底部状态栏 ===== */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#e2e8f0] bg-white/95 backdrop-blur">
+        <div className="mx-auto flex h-9 w-full max-w-[1680px] items-center gap-3 px-4 text-xs sm:px-6">
+          {loading ? (
+            <span className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-[#c7d2fe] border-t-[#4f46e5]" />
+          ) : (
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full ${
+                result?.status === "ok"
+                  ? "bg-[#059669]"
+                  : result?.status
+                    ? "bg-[#dc2626]"
+                    : "bg-[#cbd5e1]"
+              }`}
+            />
+          )}
+          <p className="min-w-0 flex-1 truncate text-[#64748b]" title={result?.message}>
+            {result?.message ||
+              (loading
+                ? "正在上传图片并调用 Bailian Workflow..."
+                : "上传题目图片并点击开始解析")}
+          </p>
+          <span className="hidden font-mono text-[10px] text-[#94a3b8] sm:inline">
+            {result?.mvp || MVP_MODE}
+          </span>
+          {hasResult ? (
+            <button
+              type="button"
+              onClick={() => setShowDebug((value) => !value)}
+              className={
+                showDebug
+                  ? "rounded bg-[#e0e7ff] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#3730a3]"
+                  : "rounded px-2 py-0.5 font-mono text-[10px] font-semibold text-[#94a3b8] transition-colors hover:bg-[#f1f5f9] hover:text-[#475569]"
+              }
+            >
+              DEBUG
+            </button>
+          ) : null}
         </div>
       </div>
 
-      <footer className="border-t border-[#e5e3df] py-5 text-center text-xs text-[#a4a097]">
-        GeoMind MVP · Custom 3D Viewer · Bailian Workflow
-      </footer>
+      {/* ===== Debug 抽屉 ===== */}
+      {showDebug && result ? (
+        <div className="fixed inset-x-0 bottom-9 z-20 border-t border-[#e2e8f0] bg-[#f8fafc] shadow-[0_-8px_24px_rgba(15,23,42,0.08)]">
+          <div className="mx-auto w-full max-w-[1680px] px-4 sm:px-6">
+            <div className="flex items-center justify-between py-2.5">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[#64748b]">
+                Workflow 原始数据
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowDebug(false)}
+                className="rounded px-2 py-0.5 text-xs text-[#64748b] transition-colors hover:bg-[#f1f5f9]"
+              >
+                收起 ✕
+              </button>
+            </div>
+            <div className="max-h-[42vh] overflow-y-auto pb-4">
+              <ResultDebugPanel result={result} variant="drawer" />
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* ===== 上传新题弹层 ===== */}
+      {showUploadModal ? (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-[#0f172a]/40 p-4 backdrop-blur-sm"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !loading) {
+              setShowUploadModal(false);
+            }
+          }}
+        >
+          <div className="relative flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
+            <button
+              type="button"
+              onClick={() => setShowUploadModal(false)}
+              disabled={loading}
+              className="absolute right-3 top-3 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-[#64748b] transition-colors hover:bg-[#f1f5f9]"
+            >
+              ✕
+            </button>
+            <div className="min-h-0 flex-1 overflow-y-auto">{uploadPanel}</div>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }
