@@ -51,6 +51,15 @@ export type SceneCamera = {
   [key: string]: unknown;
 };
 
+/** 后端建系信息：原点与三轴方向（各为一对点 id，如 ["C","A"]） */
+export type CoordinateSystem = {
+  origin?: string;
+  x_axis?: string[];
+  y_axis?: string[];
+  z_axis?: string[];
+  [key: string]: unknown;
+};
+
 export type SceneStyle = {
   pointRadius?: number;
   lineWidth?: number;
@@ -143,6 +152,10 @@ export type WorkflowResult = {
     | string;
   message: string;
   mvp?: string;
+  /** 后端若直接给出题目概括标题 */
+  title?: string;
+  /** 后端题目元信息（可能含 title） */
+  problem_meta?: Record<string, unknown>;
   need_user_confirm?: boolean;
   constraints_meta?: Record<string, unknown>;
   constraints_summary?: ConstraintsSummary;
